@@ -1,18 +1,12 @@
+# The app runs on Cloudflare (see README). This only keeps a "we've moved" page at
+# the old Netlify address. Delete this file and moved/ when that site is retired.
 [build]
-  command = "npm run build"
-  publish = "dist"
+  command = ""
+  publish = "moved"
+  # Skip the build, leaving the old site as it is, until moved/index.html knows the new address.
+  ignore = "grep -q \"NEW_HOME = ''\" moved/index.html"
 
-[build.environment]
-  NODE_VERSION = "20"
-
-[functions]
-  directory = "netlify/functions"
-  node_bundler = "esbuild"
-
-# Allows the Netlify Image CDN (/.netlify/images) to fetch TMDB images.
-# Used only as a fallback when image.tmdb.org is unreachable for a visitor.
-[images]
-  remote_images = ["https://image\\.tmdb\\.org/.*"]
-
-# Response headers live in public/_headers so they also apply to manual
-# (drag-and-drop) deploys of the dist folder.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
