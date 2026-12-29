@@ -1,13 +1,31 @@
 {
+  "id": "/",
   "name": "The Watchlist",
   "short_name": "Watchlist",
-  "description": "A cinematic TMDB explorer — trending picks, mood recommender and charades.",
+  "description": "Find something to watch tonight, see where it’s streaming, and keep your own list.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0B0B0C",
-  "theme_color": "#0B0B0C",
+  "background_color": "#100e14",
+  "theme_color": "#100e14",
+  "categories": ["entertainment", "lifestyle"],
+  "launch_handler": { "client_mode": "navigate-existing" },
   "icons": [
-    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/screenshots/phone-home.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "What’s trending today" },
+    { "src": "/screenshots/phone-title.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "Everything about a title" },
+    { "src": "/screenshots/phone-watchlist.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "Your own list" },
+    { "src": "/screenshots/home.webp", "sizes": "1440x900", "type": "image/webp", "form_factor": "wide", "label": "What’s trending today" },
+    { "src": "/screenshots/discover.webp", "sizes": "1440x900", "type": "image/webp", "form_factor": "wide", "label": "Find something for your mood" }
+  ],
+  "shortcuts": [
+    { "name": "Search", "url": "/search", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Your watchlist", "url": "/watchlist", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Charades", "url": "/charades", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }

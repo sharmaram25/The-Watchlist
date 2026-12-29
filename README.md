@@ -1,186 +1,98 @@
 # The Watchlist
 
-An ultra-cinematic TMDB explorer built for late-night scrolling: bold typography, motion-first UI, and a set of playful utilities (Mood Recommender + Charades) that make discovery feel like a trailer.
+Find something to watch tonight, see where it's streaming in your country, and keep your own list. An installable web app for films and series, powered by TMDB.
 
----
+![Home](public/screenshots/home.webp)
 
-## Table of Contents
-
-- Overview
-- Features
-- Live Demo / Preview
-- Screenshots
-- Tech Stack
-- Project Structure
-- Routes
-- Environment Variables
-- Local Development
-- Production Build
-- Deployment Notes
-- Troubleshooting
-- Data & Attribution
-- Creator
-
----
-
-## Overview
-
-**The Watchlist** is a single-page React app powered by TMDB. It focuses on *vibe* and *velocity*: quick discovery, smooth transitions, and a layout that reads like a film poster wall.
-
-Whether you want something trending right now, a random charades prompt for game night, or a mood-based pick when your brain is done choosing—this app is built to keep you watching.
-
----
-
-## Features
-
-- **Your Watchlist**: save any film or series (bookmark on posters, the hero, or a title page). It's kept on your device and synced across tabs, alongside a **Recently viewed** history.
-- **Title-card hero**: today's trending titles with in-app trailer playback and a chapter strip that shows when the next slide arrives. Swipe on touch, and it pauses on hover or when hidden.
-- **Search palette**: press `/` or `Ctrl/⌘ K`. Arrow-key navigation, recent searches, and trending suggestions.
-- **Discover**: plain-language mood cards, genres, eras, and rating thresholds, with results that update live and a real result count.
-- **Charades**: cards are drawn face-down so only the actor sees them. Revealing starts the round timer and shows letter counts per word.
-- **Editorial title pages**: synopsis, key credits, cast strip, expandable reviews, a facts sidebar, and "More like this".
-- **Works everywhere**: phone bottom tab bar, fluid layout from 320px to ultrawide, low-power mode for weak devices, and offline support.
-
----
-
-## Live Demo / Preview
-
-- Live: https://project-watchlist.netlify.app/
-- Repo: https://github.com/sharmaram25/The-Watchlist
-- Local dev: `npm run dev`
-- Local preview: `npm run preview`
-
----
-
-## Screenshots
-
-Latest captures:
-
-![Home](docs/screenshots/Home.png)
-![Discover](docs/screenshots/Discover.png)
-![Search](docs/screenshots/Search.png)
-![Charades](docs/screenshots/Charades.png)
-
----
-
-## Tech Stack
-
-- **React 19**
-- **TypeScript**
-- **Vite**
-- **React Router**
-- **Framer Motion**
-- **Lucide Icons**
-
----
-
-## Project Structure
-
-High-level map:
-
-- `App.tsx` — Router + layout shell
-- `pages/` — Route pages (Home, Details, Recommender, Charades, etc.)
-- `components/` — UI building blocks (Navbar, MovieCard, CustomCursor, Footer)
-- `services/` — Resilient TMDB transport (`http.ts`) and typed API helpers (`tmdbService.ts`)
-- `hooks/` — Data fetching (`useQuery`), in-view detection, scroll lock, document title
-- `lib/` — Device capability detection (`perf.ts`) and responsive image helpers (`images.ts`)
-- `netlify/functions/tmdb.mjs` — Server-side TMDB proxy
-- `public/sw.js` — Service worker (offline shell + image cache)
-- `constants.ts` — Shared constants (image base URLs, mood/genre mapping)
-- `types.ts` — Shared TypeScript types
-
----
-
-## Routes
-
-Core routes:
-
-- `/` — Home (discovery/trending)
-- `/recommender` — Mood recommender
-- `/charades` — Charades tool
-- `/about` — Creator page
-- `/details/:type/:id` — Details page (`type` is `movie` or `tv`)
-- `/category/:category` — Category collections
-
----
-
-## Environment Variables
-
-| Variable | Where | Purpose |
+| | | |
 | --- | --- | --- |
-| `TMDB_API_KEY` | Netlify site settings / `.env.local` | **Recommended.** Server-side key used by the proxy function. Never shipped to the browser. |
-| `TMDB_READ_TOKEN` | Netlify site settings / `.env.local` | Optional alternative to `TMDB_API_KEY` (TMDB v4 read access token). |
-| `VITE_USE_TMDB_PROXY` | build env | `true` (default) routes calls through the proxy first. |
-| `VITE_TMDB_API_KEY` | build env | Optional client-side fallback key. It is visible to anyone who opens the bundle, so use it only as a backup. |
+| ![Home on a phone](public/screenshots/phone-home.webp) | ![A title page](public/screenshots/phone-title.webp) | ![The watchlist](public/screenshots/phone-watchlist.webp) |
 
-```bash
-# .env.local
-TMDB_API_KEY=YOUR_TMDB_API_KEY
-VITE_USE_TMDB_PROXY=true
-```
+## What it does
 
-`npm run dev` and `npm run preview` run the same proxy function locally (see `vite.config.ts`), so local development behaves exactly like production. No netlify-cli is needed.
+- **Where to watch.** Pick your streaming services once. Every title shows whether it's included, and Home gets a row of what you can already play.
+- **Your list.** Save, mark as watched, rate, and keep your place in a series episode by episode. It all stays on your device, with backup and restore in Settings.
+- **Discover.** Moods, genres, eras, length, language and score. Filters live in the URL, so any result can be shared.
+- **Pick for me.** Can't decide? It picks one title from your list or from the current results.
+- **Search.** Films, series and people. Press `/` or `Ctrl/⌘ K` anywhere.
+- **Charades.** Face-down cards, a round timer and two-team scoring.
+- **Works offline.** The app opens without a connection, along with your list and any page you've visited.
 
----
+## Run it locally
 
-## How the app stays up
-
-TMDB is blocked or flaky on some ISPs (notably `api.themoviedb.org`), and serverless functions have cold starts. `services/http.ts` makes every request resilient:
-
-- **Multiple routes**: Netlify proxy → `api.themoviedb.org` → `api.tmdb.org` (an official alias that works where the main domain is blocked). The proxy itself also fails over between both hosts.
-- **Hedged requests**: if a route hasn't answered in 2.5s, the next one is raced in parallel. The winning route is remembered.
-- **Retries and timeouts**: transient errors (network, 429, 5xx) back off and retry, and every attempt has a hard timeout.
-- **Caching**: in-memory + persistent (Cache API) with per-endpoint freshness. If every route fails, the last good copy is shown with a small "showing saved results" notice instead of an error screen.
-- **Offline**: a service worker (`public/sw.js`) caches the app shell, build assets, fonts and posters, so the app opens and browses previously seen content offline.
-- **Images**: if `image.tmdb.org` fails for a visitor, images retry through Netlify's Image CDN.
-- **Isolation**: each home rail loads (and fails) independently, and route-level error boundaries keep one broken page from blanking the app.
-
-## Performance on every device
-
-- Route-level code splitting, with the animation engine loaded asynchronously, React in a long-cached vendor chunk, and idle-time prefetch of other routes.
-- Responsive `srcset` for every TMDB image (phones never download `original`-size 4K backdrops).
-- Below-the-fold rails fetch only when they approach the viewport, and use `content-visibility` to skip offscreen rendering.
-- **Low-power mode** (`lib/perf.ts`): devices with few cores, little memory, Data Saver, or a measured frame rate under ~35fps automatically drop backdrop blur, parallax, the custom cursor and transform animations. The design stays the same. Override with `?perf=lite`, `?perf=full` or `?perf=auto`.
-- Respects `prefers-reduced-motion`. Hover effects apply only on devices that can hover. The custom cursor only runs with a mouse, and it sleeps when idle.
-- Fluid layout: a fluid gutter, a `clamp()` type scale, and auto-fitting grids from 320px phones to ultrawide monitors, with safe-area insets for notched phones.
-
----
-
-## Local Development
+You need Node 22.19 or newer and a free [TMDB API key](https://www.themoviedb.org/settings/api).
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
-npm run typecheck  # TypeScript, no emit
+cp .dev.vars.example .dev.vars   # then put your key in it
+npm run dev                      # http://localhost:3000
 ```
 
-## Production Build
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server, with the Worker running locally |
+| `npm run typecheck` | Type-checks the app and the Worker |
+| `npm run build` | Builds to `dist/` |
+| `npm run preview` | Serves the build on Cloudflare's runtime, locally |
+| `npm run deploy` | Builds and deploys to Cloudflare |
+
+## Deploy to Cloudflare
 
 ```bash
-npm run build
-npm run preview    # serves dist/ with the local proxy on http://localhost:4173
+npx wrangler login
+npm run deploy
+npx wrangler secret put TMDB_API_KEY
 ```
 
----
+A v4 read token works too: set `TMDB_READ_TOKEN` instead. The key stays on the server and never reaches the browser.
 
-## Deployment Notes
+To deploy on every push, connect the repository under **Workers & Pages** with build command `npm run build` and deploy command `npx wrangler deploy`.
 
-- **Netlify** (recommended): `netlify.toml` is included. Set `TMDB_API_KEY` in *Site settings → Environment variables*, then remove `VITE_TMDB_API_KEY` / `VITE_USE_TMDB_PROXY=false` if they were set. The proxy lives in `netlify/functions/tmdb.mjs`.
-- **Other static hosts**: the app works with only `VITE_TMDB_API_KEY` (direct mode with automatic host failover), but the key is then public.
+Use a custom domain if you can. Cloudflare only documents its edge cache as working there, and the cache is what keeps TMDB traffic low. Once you know the address, make `og:image` in `index.html` an absolute URL so link previews show the picture.
 
----
+### Moving from the old Netlify address
+
+Browsers don't share saved data between domains, so the old address needs to hand people's lists over. `moved/` is a one-page site that does it.
+
+1. Deploy to Cloudflare and check that it works.
+2. Set `NEW_HOME` in `moved/index.html` to the new address.
+3. Push. `netlify.toml` tells Netlify to publish `moved/`, which redirects old links and brings each visitor's list along.
+
+Until `NEW_HOME` is set, Netlify skips its builds and the old site stays as it is.
+
+## How it's built
+
+[Preact](https://preactjs.com) is the only runtime dependency. The router, data cache and styles are written for this app.
+
+```
+src/
+  main.tsx     routes and startup
+  App.tsx      the frame around every page
+  app.css      all styles
+  data/        TMDB queries, the cache, genres and moods
+  lib/         router, library, settings, device tiers, install and updates
+  pages/       one file per page
+  ui/          shared components
+worker/        the server: TMDB proxy and image fallback
+sw/            service worker template, filled in by vite.config.ts
+moved/         redirect page for the old Netlify address
+```
+
+**Data.** Every request goes through one cache: memory, then IndexedDB, then the network. Saved data shows at once and refreshes behind the scenes. If the network fails, the saved copy stays on screen.
+
+**Server.** The Worker allows only the TMDB endpoints the app uses, trims title data to what's shown, and caches it at the edge. If TMDB's main host fails or is slow, it races the official alternative. Where a network blocks TMDB's image host, artwork comes through the Worker too.
+
+**Every device.** Low-power devices get the same design without page transitions and parallax, plus smaller images. The app decides from hardware hints and from real frame times while you scroll. You can override it in Settings. It also respects reduced motion and Data Saver.
 
 ## Troubleshooting
 
-- **"Connection Interrupted" modal**: it only appears when every route failed *and* nothing is cached. Check that `TMDB_API_KEY` is set on Netlify and that `/.netlify/functions/tmdb?endpoint=/trending/all/day` returns JSON.
-- **Proxy returns 404 HTML**: the function isn't deployed. Make sure `netlify/functions/tmdb.mjs` exists and redeploy.
-- **Stale UI after a deploy**: the service worker always fetches fresh HTML when online, so a normal reload picks up the new version.
+- **"The film database isn't connected":** the Worker has no key, or TMDB rejected it. Set `TMDB_API_KEY` in `.dev.vars` locally, or with `npx wrangler secret put TMDB_API_KEY` in production.
+- **"Can't reach the film database":** open `/api/tmdb/movie/popular` on your deployment. It should return JSON.
+- **A deploy doesn't show up:** open tabs keep their version until you tap **Update** in the message that appears.
 
----
+## Attribution
 
-## Data & Attribution
-
-This product uses the **TMDB API** but is not endorsed or certified by TMDB.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability comes from JustWatch. Icons are from [Lucide](https://lucide.dev), and the typeface is Schibsted Grotesk.
 
 ---
 

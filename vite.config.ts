@@ -1,83 +1,33 @@
-import path from 'path';
-import { pathToFileURL } from 'url';
-import type { IncomingMessage, ServerResponse } from 'http';
-import { defineConfig, loadEnv, type Plugin } from 'vite';
-import react from '@vitejs/plugin-react';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { cloudflare } from '@cloudflare/vite-plugin';
+import { defineConfig, type Plugin } from 'vite';
 
-/**
- * Runs the Netlify TMDB function inside the Vite dev/preview server, so local
- * development behaves exactly like production (key stays server-side) without
- * needing netlify-cli. Uses TMDB_API_KEY / TMDB_READ_TOKEN from .env.local.
- * If no server key is configured, requests fall through and the client
- * automatically uses VITE_TMDB_API_KEY directly instead.
- */
-function tmdbProxy(env: Record<string, string>): Plugin {
-  const functionUrl = pathToFileURL(path.resolve(__dirname, 'netlify/functions/tmdb.mjs')).href;
+/** Writes /sw.js with the exact list of files in this build, so the whole app works offline from the first visit. */
+const serviceWorker = (): Plugin => ({
+  name: 'service-worker',
+  apply: 'build',
+  applyToEnvironment: (environment) => environment.name === 'client',
+  generateBundle: {
+    order: 'post',
+    handler(_, bundle) {
+      const built = Object.keys(bundle).filter((f) => /\.(js|css|woff2)$/.test(f));
+      const icons = readdirSync('public').filter((f) => /^(icon.*|favicon.*|manifest.*)$/.test(f));
+      const source = readFileSync('sw/sw.js', 'utf8');
+      const html = bundle['index.html'];
+      const version = createHash('sha256').update(JSON.stringify([built, source, html && 'source' in html ? String(html.source) : '']));
+      icons.forEach((f) => version.update(readFileSync(`public/${f}`)));
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: source.replace('__VERSION__', version.digest('hex').slice(0, 10)).replace('__FILES__', JSON.stringify(['/', ...built, ...icons].map((f) => (f === '/' ? f : `/${f}`)))),
+      });
+    },
+  },
+});
 
-  const middleware = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-    if (!req.url?.startsWith('/.netlify/functions/tmdb')) return next();
-    if (!env.TMDB_API_KEY && !env.TMDB_READ_TOKEN) return next();
-    try {
-      if (env.TMDB_API_KEY) process.env.TMDB_API_KEY = env.TMDB_API_KEY;
-      if (env.TMDB_READ_TOKEN) process.env.TMDB_READ_TOKEN = env.TMDB_READ_TOKEN;
-      const { default: handler } = await import(/* @vite-ignore */ functionUrl);
-      const response: Response = await handler(new Request(`http://localhost${req.url}`, { method: req.method }));
-      res.statusCode = response.status;
-      response.headers.forEach((value, key) => res.setHeader(key, value));
-      res.end(Buffer.from(await response.arrayBuffer()));
-    } catch (err) {
-      res.statusCode = 502;
-      res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ error: 'Local TMDB proxy failed', detail: String(err) }));
-    }
-  };
-
-  return {
-    name: 'tmdb-local-proxy',
-    configureServer(server) {
-      server.middlewares.use(middleware);
-    },
-    configurePreviewServer(server) {
-      server.middlewares.use(middleware);
-    },
-  };
-}
-
-export default defineConfig(({ mode }) => {
-  // '' prefix: also load non-VITE_ vars (server-only, never exposed to the client bundle)
-  const env = loadEnv(mode, process.cwd(), '');
-
-  return {
-    server: {
-      port: 3000,
-      host: '0.0.0.0',
-    },
-    preview: {
-      port: 4173,
-    },
-    plugins: [react(), tmdbProxy(env)],
-    resolve: {
-      alias: {
-        '@': path.resolve(__dirname, '.'),
-      },
-    },
-    build: {
-      target: 'es2020',
-      cssMinify: true,
-      reportCompressedSize: true,
-      rollupOptions: {
-        output: {
-          // React rarely changes between deploys — keep it in its own long-cached chunk.
-          manualChunks(id) {
-            if (/[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|cookie|set-cookie-parser)[\\/]/.test(id)) {
-              return 'react';
-            }
-          },
-        },
-      },
-    },
-    esbuild: {
-      legalComments: 'none',
-    },
-  };
+export default defineConfig({
+  plugins: [cloudflare(), serviceWorker()],
+  server: { port: 3000, host: true },
+  build: { target: ['chrome94', 'safari15.4', 'firefox98'], modulePreload: { polyfill: false } },
 });

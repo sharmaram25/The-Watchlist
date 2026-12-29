@@ -1,0 +1,62 @@
+<!doctype html>
+<!--
+  Left at the old Netlify address after the move to Cloudflare. It sends people
+  to the new one, to the same page they asked for, with their saved list.
+  netlify.toml publishes this folder.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="dark" />
+    <title>The Watchlist has moved</title>
+    <style>
+      body { display: grid; place-content: center; gap: 14px; min-height: 100vh; margin: 0; padding: 24px; box-sizing: border-box; background: #100e14; color: #f6f2ec; font: 500 17px/1.5 system-ui, sans-serif; text-align: center; }
+      h1 { margin: 0; font-size: 32px; letter-spacing: -0.03em; }
+      p { margin: 0; color: #bdb7c0; }
+      a { color: #ffb945; }
+    </style>
+  </head>
+  <body>
+    <h1>The Watchlist has moved</h1>
+    <p id="note">We’re setting up the new address. Your saved list is safe on this device.</p>
+    <script>
+      // The new address, without a trailing slash. While this is empty, nobody is redirected.
+      const NEW_HOME = '';
+
+      const read = (key) => {
+        try {
+          return JSON.parse(localStorage.getItem(key)) || [];
+        } catch {
+          return [];
+        }
+      };
+
+      /** Old links were hash routes: #/details/movie/603 */
+      const newPath = () => {
+        const old = new URL(location.hash.slice(1) || '/', location.origin);
+        const [, page, a, b] = old.pathname.split('/');
+        const search = old.searchParams.get('search') || new URLSearchParams(location.search).get('search');
+        const genre = { action: 28, comedy: 35, 'sci-fi': 878 }[a];
+        if (search) return '/search?q=' + encodeURIComponent(search);
+        if (page === 'details') return `/${a}/${b}`;
+        if (page === 'recommender') return '/discover' + old.search;
+        if (page === 'category') return genre ? `/discover?genres=${genre}` : `/browse/${a}`;
+        return ['watchlist', 'charades', 'about'].includes(page) ? `/${page}` : '/';
+      };
+
+      const go = async () => {
+        const list = read('wl:watchlist').map((t) => [`${t.media_type}/${t.id}`, t.title, t.release_date || '', t.poster_path, t.backdrop_path, t.vote_average, t.genre_ids, t.at]);
+        const url = NEW_HOME + newPath() + (list.length ? '#moved=' + encodeURIComponent(JSON.stringify(list)) : '');
+        document.getElementById('note').innerHTML = 'Taking you there now. <a>Continue</a>';
+        document.querySelector('a').href = url;
+        // Otherwise the old app's service worker would keep running on this address.
+        const workers = (await navigator.serviceWorker?.getRegistrations().catch(() => [])) || [];
+        await Promise.all(workers.map((w) => w.unregister()));
+        location.replace(url);
+      };
+      if (NEW_HOME) go();
+    </script>
+  </body>
+</html>
